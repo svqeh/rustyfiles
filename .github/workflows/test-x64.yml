@@ -1,0 +1,44 @@
+name: Windows x64 test build
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Branch, tag or commit in this fork
+        required: true
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          shared-key: release-x64
+      - name: Build Windows x64
+        run: |
+          git rev-parse HEAD | Set-Content target-source.txt
+          cargo build --release --locked -p rf-app -p rf-dialog
+      - name: Collect test binaries
+        run: |
+          New-Item -ItemType Directory -Path dist
+          Copy-Item target-source.txt dist
+          foreach ($file in 'rustyfiles.exe','directlook.exe','rustyfiles_dialog.dll') {
+            Copy-Item "target/release/$file" dist -ErrorAction Stop
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustyfiles-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

@@ -1260,3 +1260,36 @@ fn acrylic_and_blur_underlay_shader_behavior() {
         }
     }
 }
+
+/// Issue 2125: a window that carried the capture exclusion, was hidden and is shown again without glass (Start opened with "Solid
+/// background" on) loses the flag. A real window, shown far off the screen without taking the focus.
+#[test]
+fn a_window_shown_again_without_glass_loses_its_leftover_capture_exclusion() {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, SW_HIDE, SW_SHOWNOACTIVATE, ShowWindow, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+    };
+    use windows::core::w;
+    let h = unsafe {
+        CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, w!("STATIC"), w!("glass-test"), WS_POPUP, -32000, -32000, 10, 10, None, None, None, None)
+    }
+    .expect("a window");
+    let read = || {
+        let mut a = 0u32;
+        unsafe { GetWindowDisplayAffinity(h, &mut a) }.expect("read the affinity");
+        a
+    };
+    unsafe {
+        let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
+    }
+    set_affinity(h.0 as isize, true).expect("exclude from capture");
+    unsafe {
+        let _ = ShowWindow(h, SW_HIDE);
+        let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
+    }
+    let before = read();
+    lift_capture_exclusion(h.0 as isize);
+    let after = read();
+    unsafe { DestroyWindow(h).expect("destroy") };
+    assert_eq!(before, WDA_EXCLUDEFROMCAPTURE.0, "the flag outlived the hiding");
+    assert_eq!(after, WDA_NONE.0, "and is gone once the window is shown without glass");
+}

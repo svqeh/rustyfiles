@@ -188,6 +188,8 @@ impl PopupGlass {
 
     fn flat_or(hwnd: isize, glassy: impl FnOnce() -> PopupGlass) -> PopupGlass {
         if crate::dock::look::plain() {
+            // (a panel that had glass before "Solid background" was turned on may still be kept out of screen capture: issue 2125)
+            rf_win::glass::lift_capture_exclusion(hwnd);
             return Self::without_glass(hwnd);
         }
         glassy()

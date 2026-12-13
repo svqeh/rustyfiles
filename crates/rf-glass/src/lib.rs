@@ -528,6 +528,17 @@ pub(crate) fn clear_affinity(hwnd: isize) {
     }
 }
 
+/// Lifts a leftover capture exclusion from a shown window that has no glass (a panel opened with the dock's "Solid background" on).
+/// Needed because the engine's own lift misses a window that lets its glass go after it is hidden: Windows 10 reads WDA_NONE for a
+/// hidden window that still carries the flag, and the flag is back when it is shown (measured on 19044, issue 2125: Start stayed out
+/// of screen sharing). Here the window is shown, so the read is true. A window with glass, or one kept out of capture, is left alone.
+pub fn lift_capture_exclusion(hwnd: isize) {
+    if hwnd == 0 || matches!(state(hwnd), GlassState::Starting | GlassState::Running) || extras().contains(&hwnd) {
+        return;
+    }
+    clear_affinity(hwnd);
+}
+
 /// Lifts the registered windows' exclusion once no window has glass any more.
 fn lift_extras_if_idle() {
     if !any_active() {
